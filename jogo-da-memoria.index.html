@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Jogo da Memória</title>
+
+<style>
+    body {
+        font-family: "Poppins", sans-serif;
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: 90vh;
+        padding: 20px;
+        margin: 0;
+        transition: 0.3s;
+    }
+
+    /* === TEMAS === */
+    body.colorido {
+        --bg: #f7f7f7;
+        --card-bg: #ffffff;
+        --reveal-bg: #4caf50;
+        --match-bg: #2196f3;
+        --text-color: #000;
+    }
+
+    body.escuro {
+        --bg: #1e1e1e;
+        --card-bg: #2c2c2c;
+        --reveal-bg: #673ab7;
+        --match-bg: #009688;
+        --text-color: #fff;
+    }
+
+    body.infantil {
+        --bg: #fff3cd;
+        --card-bg: #ffffff;
+        --reveal-bg: #ff8fab;
+        --match-bg: #74c69d;
+        --text-color: #000;
+    }
+
+    h2 {
+        margin-bottom: 10px;
+        color: var(--text-color);
+    }
+
+    .top-controls {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    button, select {
+        padding: 10px 15px;
+        border: none;
+        font-size: 16px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+
+    button {
+        background: #2196f3;
+        color: white;
+    }
+
+    button:hover {
+        background: #000;
+    }
+
+    select {
+        background: white;
+        border: 2px solid #5170ff;
+    }
+
+    .game-container {
+        width: 100%;
+        max-width: 450px;
+        display: grid;
+        gap: 12px;
+    }
+
+    /* === CARTAS === */
+    .card {
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        position: relative;
+        border-radius: 12px;
+        cursor: pointer;
+        user-select: none;
+        perspective: 700px;
+        transition: 0.2s;
+    }
+
+    .card-inner {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        transform-style: preserve-3d;
+        transition: transform 0.6s;
+    }
+
+    .card.flip .card-inner {
+        transform: rotateY(180deg);
+    }
+
+    .card-front, .card-back {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        border-radius: 12px;
+        backface-visibility: hidden;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 32px;
+    }
+
+    .card-front {
+        background: #2196f3;
+        color: white;
+    }
+
+    .card-back {
+        background: var(--card-bg);
+        color: var(--text-color);
+        transform: rotateY(180deg);
+    }
+
+    .card.matched .card-inner {
+        transform: rotateY(180deg);
+        background: var(--match-bg);
+        color: #fff;
+    }
+
+    /* ==== POPUP ==== */
+    .popup {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: rgba(0,0,0,0.6);
+        opacity: 0;
+        pointer-events: none;
+        transition: 0.4s;
+    }
+
+    .popup.active {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .popup-box {
+        background: #fff;
+        padding: 25px;
+        width: 300px;
+        text-align: center;
+        border-radius: 12px;
+        animation: popup 0.4s ease;
+    }
+
+    @keyframes popup {
+        from { transform: scale(0.5); opacity: 0; }
+        to   { transform: scale(1); opacity: 1; }
+    }
+
+	/* POPUP PREMIUM */
+#popup-overlay{
+    position:fixed;
+    top:0;left:0;
+    width:100%;height:100%;
+    background:rgba(0,0,0,0.65);
+    display:none;
+    justify-content:center;
+    align-items:center;
+    z-index:999;
+}
+#popup-box-premium{
+    background:#fff;
+    padding:25px;
+    width:85%;
+    max-width:360px;
+    border-radius:12px;
+    text-align:center;
+    font-size:19px;
+    animation:aparecer 0.4s ease;
+}
+@keyframes aparecer{
+    from{transform:scale(0.5);opacity:0;}
+    to{transform:scale(1);opacity:1;}
+}
+#popup-buttons{
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    margin-top:15px;
+}
+#btn-desbloquear,#btn-fechar-premium{
+    padding:10px 18px;
+    font-size:17px;
+    border:none;
+    border-radius:8px;
+    color:white;
+    cursor:pointer;
+}
+#btn-desbloquear{background:#28a745;}
+#btn-fechar-premium{background:#dc3545;}
+</style>
+</head>
+<body class="colorido">
+
+<h2>🎮 Jogo da Memória</h2>
+
+<div class="top-controls">
+
+    <!-- SELETOR DE NÍVEL -->
+    <select id="nivel" onchange="createGame()">
+        <option value="facil">Fácil</option>
+        <option value="medio">Médio</option>
+        <option value="dificil" selected>Difícil</option>
+    </select>
+
+    <!-- TEMAS -->
+    <select id="tema" onchange="mudarTema()">
+        <option value="colorido">Colorido</option>
+        <option value="escuro">Escuro</option>
+        <option value="infantil">Infantil</option>
+    </select>
+
+    <button onclick="createGame()">Reiniciar</button>
+</div>
+
+<div class="game-container" id="game"></div>
+
+<!-- POPUP -->
+<div class="popup" id="popup">
+    <div class="popup-box">
+        <h3>🎉 Parabéns! 🎉</h3>
+        <p>Você completou o jogo!</p>
+        <button onclick="fecharPopup()">OK</button>
+    </div>
+</div>
+
+<!-- POPUP PREMIUM -->
+<div id="popup-overlay">
+    <div id="popup-box-premium">
+        <img src="https://i.postimg.cc/j2SSfTV9/RODA.png"
+             width="50" height="50"
+             style="display:block; margin:0 auto 15px auto;">
+
+        <p style="color:#0000FF;">
+            "Gira Rodas diz"<br><br>
+            Você está usando uma versão de teste. Atualize para a versão Premium e desbloqueie todos os recursos!<br>
+			Contato: (21) 98834-1046<br>R$ 14,90
+        </p>
+
+        <div id="popup-buttons">
+            <button id="btn-desbloquear" onclick="window.location.href='https://mpago.la/31D8LcY'">Desbloquear</button>
+            <button id="btn-fechar-premium" onclick="fecharPopupPremium()">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* POPUP PREMIUM */
+let intervalo = 10000;
+function abrirPopupPremium(){document.getElementById("popup-overlay").style.display="flex";}
+function fecharPopupPremium(){document.getElementById("popup-overlay").style.display="none";}
+let proximaExecucao = Date.now() + intervalo;
+function cicloPopup(){
+    if(Date.now() >= proximaExecucao){
+        abrirPopupPremium();
+        proximaExecucao += intervalo;
+    }
+    requestAnimationFrame(cicloPopup);
+}
+setTimeout(()=>{abrirPopupPremium();cicloPopup();},intervalo);
+
+/* EMOJIS */
+const emojisPadrao = ['😀','😎','🎉','😺','🎶','🐶','🍎','🚗','🌟','⚽','🎲','🎁','🐱','🍓','❤️','👑','🦊','🐵'];
+const emojisInfantil = ['🍼','🧸','🐤','🌈','🍭','🐱','⭐','🎀','🦄','🍪','🐰','🚂','🐸','🦋','🎈','🍌','🐻','💛'];
+
+let emojis = [...emojisPadrao];
+
+let firstCard = null;
+let lock = false;
+let matchedCount = 0;
+
+function mudarTema() {
+    const tema = document.getElementById("tema").value;
+    document.body.className = tema;
+    emojis = (tema === "infantil") ? [...emojisInfantil] : [...emojisPadrao];
+    createGame();
+}
+
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+/* 🎮 NOVA FUNÇÃO COMPLETA DE NÍVEIS */
+function createGame() {
+    const board = document.getElementById('game');
+    board.innerHTML = '';
+
+    const nivel = document.getElementById("nivel").value;
+    let pares = 0;
+
+    if (nivel === "facil") pares = 6;     // 12 cartas
+    if (nivel === "medio") pares = 8;     // 16 cartas
+    if (nivel === "dificil") pares = 18;  // 36 cartas
+
+    let base = [...emojis].slice(0, pares);
+    const cards = shuffle([...base, ...base]);
+
+    firstCard = null;
+    lock = false;
+    matchedCount = 0;
+
+    // Grade automática
+    if (nivel === "facil") board.style.gridTemplateColumns = "repeat(4, 1fr)";
+    if (nivel === "medio") board.style.gridTemplateColumns = "repeat(4, 1fr)";
+    if (nivel === "dificil") board.style.gridTemplateColumns = "repeat(6, 1fr)";
+
+    cards.forEach((emoji) => {
+        const card = document.createElement('div');
+        card.classList.add('card');
+        card.dataset.emoji = emoji;
+
+        card.innerHTML = `
+            <div class="card-inner">
+                <div class="card-front"></div>
+                <div class="card-back">${emoji}</div>
+            </div>
+        `;
+
+        card.addEventListener('click', () => handleCardClick(card));
+        board.appendChild(card);
+    });
+}
+
+/* LÓGICA DAS CARTAS */
+function handleCardClick(card) {
+    if (lock || card.classList.contains('flip') || card.classList.contains('matched')) return;
+
+    card.classList.add('flip');
+
+    if (!firstCard) {
+        firstCard = card;
+        return;
+    }
+
+    lock = true;
+
+    setTimeout(() => {
+        if (firstCard.dataset.emoji === card.dataset.emoji) {
+            firstCard.classList.add('matched');
+            card.classList.add('matched');
+            matchedCount++;
+
+            const totalPares = document.getElementById("nivel").value === "facil" ? 6 :
+                               document.getElementById("nivel").value === "medio" ? 8 :
+                               18;
+
+            if (matchedCount === totalPares) abrirPopup();
+
+        } else {
+            firstCard.classList.remove('flip');
+            card.classList.remove('flip');
+        }
+
+        firstCard = null;
+        lock = false;
+    }, 600);
+}
+
+function abrirPopup() {
+    document.getElementById("popup").classList.add("active");
+}
+
+function fecharPopup() {
+    document.getElementById("popup").classList.remove("active");
+    createGame();
+}
+
+createGame();
+</script>
+</body>
+</html>
